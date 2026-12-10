@@ -11,7 +11,7 @@ import os
 import re
 import zipfile
 from datetime import date, timedelta
-from functools import reduce
+from functools import reduce, cached_property
 from io import BytesIO
 from pathlib import Path
 
@@ -51,13 +51,20 @@ class TinTable:
         self.curr_date = date.today().strftime('%m_%d_%Y')
         self.date_range = [(date.today() - timedelta(days)).strftime('%m_%d_%Y') for days in range(30)]
 
-        # Webdriver
-        options = webdriver.ChromeOptions()
-        options.add_argument('--headless=new')
-        self.driver = webdriver.chrome(options = options)
-
         # Create spark session
         self.spark = SparkSession.builder.getOrCreate()
+
+        # Webdriver
+        @cached_property
+        def driver(self) -> webdriver.Chrome:
+            """Internal method to only call the webdriver when needed"""
+            options = webdriver.ChromeOptions()
+            options.add_argument('--headless=new')
+            return webdriver.Chrome(options = options)
+
+        def close(self):
+            """For when it's time to YEET the Webdriver."""
+            self.driver.quit()
 
     ## Helper Methods
     def _excel_scraping_addys(self) -> str:
@@ -161,7 +168,7 @@ class TinTable:
         ## Attributes
         base_irs_url = 'https://www.irs.gov/charities-non-profits/exempt-organizations-business-master-file-extract-eo-bmf'
         irs_files = []
-        file_names = [f'eo_{state.lower()}.csv' for state in STATE_LS]
+        file_names = [f'eo_{state.lower()}.csv' for state in self.STATE_LS]
 
 
         # CSS selectors
@@ -210,7 +217,7 @@ class TinTable:
                                         .between(sf.lit('E20'), sf.lit('E50')))
                                     ))
 
-            irs_df.unionByName(irs_df_int, allowMissingColumns = True)
+            irs_df = irs_df.unionByName(irs_df_int, allowMissingColumns = True)
 
         return irs_df
 
@@ -289,7 +296,7 @@ class TinTable:
                             )
 
                     # Appending
-                    dolt_df.unionByName(dolt_int, allowMissingColumns = True)
+                    dolt_df = dolt_df.unionByName(dolt_int, allowMissingColumns = True)
 
                     # Incrementing up
                     print(f'Dolt Chunk Number: {i}')
@@ -357,7 +364,7 @@ class TinTable:
                                             , params={'offset': offset, 'size' : chunksize})
                             .json())
                     df_int = self.spark.createDataFrame(data_int)
-                    df.unionByName(df_int, allowMissingColumns = True)
+                    df = df.unionByName(df_int, allowMissingColumns = True)
                     print(f"Row Number {offset}")
 
             except:
