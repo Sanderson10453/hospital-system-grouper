@@ -20,7 +20,7 @@ import networkx as nx
 import pandas as pd
 import pyspark.pandas as pspd
 import requests
-from pyspark.sql import SparkSession, Window
+from pyspark.sql import SparkSession, Window, DataFrame
 from pyspark.sql import functions as sf
 from pyspark.sql.types import FloatType, IntegerType, StringType, StructField, StructType
 import  selenium.common.exceptions
@@ -104,7 +104,7 @@ class TinTable:
         return links_addy
 
 
-    def _excel_scraping_npis(self) -> str(url):
+    def _excel_scraping_npis(self) -> str:
         """
         This internal method uses seleniumwire to go to the CMS site and grab the additional addresses from the hospital
         enrollment page.
@@ -187,7 +187,7 @@ class TinTable:
 
         return irs_files
 
-    def _get_irs_df(self):
+    def _get_irs_df(self) -> DataFrame:
         """
         This internal method creates a pyspark dataframe from all the IRS
         file links of 990 forms.
