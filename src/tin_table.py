@@ -216,7 +216,7 @@ class TinTable:
 
     def _delete_cache(self):
         """
-
+        This internal method deletes the existing cache of dolthub data
         """
 
         # Delete the previous version
@@ -254,7 +254,6 @@ class TinTable:
             r"SELECT * FROM `hospitals` where enrollment_state IN ('NY', 'NJ', 'PA', 'MA', 'CT', 'FL') LIMIT {offset},{size}"
 
         ## Checking for Cache Creating a cache
-        cache_check = False
         for date in self.date_range:
             dolt_cache_fname = Path.cwd().joinpath(f'dolt_cache_{date}.txt')
 
@@ -307,18 +306,70 @@ class TinTable:
 
         return dolt_df
 
-    def _current_tins_df(self):
+    def _current_tins_df(self, catalog, schema, table) -> DataFrame:
         """
+        This internal method grabs the data from the current TIN table for comparison
+
+        Returns
+        -------
+        tin_df : DataFrame
+            A pypark dataframe of the most recent TIN table
         """
-        tin_query = '''--sql
+        tin_query = f'''
                     select distinct
-                    prov_tax_id
+                    TIN
                     ,system
-                    from DbHfProd.dbo.TIER_TAX_ID_SYSTEM
+                    from {catalog}.{schema}.{table}
                     where len(trim(isnull(system, ''))) != 0;
                     '''
-        uri = f'mssql://32bjHFSQL1A/DbHfProd?trusted_connection=true'
 
-        return (pl.read_database_uri(tin_query, uri)
-                .rename({'prov_tax_id'  : 'TIN'})
-                .sort(by='system'))
+        return self.spark.sql(tin_query)
+
+    def _get_cms_data(self, url : str) -> DataFrame:
+        """
+        This internal method will grab the CMS data for a given URL and create
+        a pyspark Dataframe
+
+        Parameters
+        ----------
+            url : str
+                This will be a string representation of the CMS we want to pull
+
+        Returns
+        -------
+            df : pyspark DataFrame
+                This is the dataframe that corresponds to the url supplied
+        """
+
+        ## Attributes
+        chunksize = 1000
+        total_rows = (requests.get(f'{url}/stats').json())['total_rows']
+        df = self.spark.createDataFrame([])
+
+
+        # Hacky way to retry getting the requested data 20 times since our
+        # connection keeps being rejected halfway through the run
+        print(f"Starting loop from {url}")
+        for _ in range(20):
+            try:
+                for offset in range(0, total_rows, chunksize):
+                    data_int = (requests.get(url
+                                            , params={'offset': offset, 'size' : chunksize})
+                            .json())
+                    df_int = self.spark.createDataFrame(data_int)
+                    df.unionByName(df_int, allowMissingColumns = True)
+                    print(f"Row Number {offset}")
+
+            except:
+                df = self.spark.createDataFrame([])
+            else:
+                break
+
+        return df
+
+    def format_hospital_enrollments(self):
+        """
+        This method will
+        """
+        ## Create the Hospital Enrollment Dataset
+        he_df = self._get_cms_data(self.he_base_url)
