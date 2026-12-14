@@ -23,7 +23,8 @@ import requests
 from pyspark.sql import SparkSession, Window, DataFrame
 from pyspark.sql import functions as sf
 from pyspark.sql.types import FloatType, IntegerType, StringType, StructField, StructType
-import  selenium.common.exceptions
+import selenium.common.exceptions
+from selenium.webdriver.chrome.service import Service
 from selenium.webdriver.common.by import By
 from seleniumwire import webdriver
 
@@ -43,7 +44,7 @@ class TinTable:
 
 
 
-    def __init__(self):
+    def __init__(self, chromedriver_loc : str|Path):
         # Links and dates
         self.hoa_base_url = 'https://data.cms.gov/data-api/v1/dataset/029c119f-f79c-49be-9100-344d31d10344/data'
         self.he_base_url = 'https://data.cms.gov/data-api/v1/dataset/f6f6505c-e8b0-4d57-b258-e2b94133aaf2/data'
@@ -58,9 +59,10 @@ class TinTable:
         @cached_property
         def driver(self) -> webdriver.Chrome:
             """Internal method to only call the webdriver when needed"""
+            service = Service(executable_path = chromedriver_loc)
             options = webdriver.ChromeOptions()
             options.add_argument('--headless=new')
-            return webdriver.Chrome(options = options)
+            return webdriver.Chrome(service = service, options = options)
 
         def close(self):
             """For when it's time to YEET the Webdriver."""
@@ -207,7 +209,7 @@ class TinTable:
         irs_links = self._get_irs_files()
 
         #Declaring stuff
-        irs_df = self.spark.createDataFrame([])
+        irs_df = self.spark.createDataFrame([], StructType([]))
 
         ##Looping to get Combined df
         for link in irs_links:
@@ -273,7 +275,7 @@ class TinTable:
             else:
 
                 # Dolt Df
-                dolt_df = self.spark.createDataFrame([])
+                dolt_df = self.spark.createDataFrame([], StructType([]))
 
                 # Getting the Row counts
                 r_cnt = requests.get(dolt_url, params = {'q' : cnt_query})
@@ -351,8 +353,7 @@ class TinTable:
         ## Attributes
         chunksize = 1000
         total_rows = (requests.get(f'{url}/stats').json())['total_rows']
-        df = self.spark.createDataFrame([])
-
+        df = self.spark.createDataFrame([], StructType([]))
 
         # Hacky way to retry getting the requested data 20 times since our
         # connection keeps being rejected halfway through the run
@@ -364,11 +365,18 @@ class TinTable:
                                             , params={'offset': offset, 'size' : chunksize})
                             .json())
                     df_int = self.spark.createDataFrame(data_int)
-                    df = df.unionByName(df_int, allowMissingColumns = True)
+
+                    # Appending
+                    # If empty, make first int dataframe the main, else append
+                    if df.isEmpty():
+                        df = df_int
+
+                    else:
+                        df = df.unionByName(df_int, allowMissingColumns = True)
                     print(f"Row Number {offset}")
 
             except:
-                df = self.spark.createDataFrame([])
+                df = self.spark.createDataFrame([], StructType([]))
             else:
                 break
 
