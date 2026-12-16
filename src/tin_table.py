@@ -376,15 +376,62 @@ class TinTable:
                     print(f"Row Number {offset}")
 
             except:
-                df = self.spark.createDataFrame([], StructType([]))
+                continue
             else:
                 break
 
         return df
 
-    def format_hospital_enrollments(self):
+    def format_hospital_enrollments(self) -> DataFrame:
         """
-        This method will
+        This method will create the hospital enrollments dataset and format
+        the dataset to correctly have zip codes.
+
+        Returns
+        -------
+            he_df : pyspark dataframe
+                This is the hospital enrollments dataset
         """
         ## Create the Hospital Enrollment Dataset
         he_df = self._get_cms_data(self.he_base_url)
+
+        # Format Dataset
+        he_df = (he_df
+            .filter(sf.col('ENROLLMENT STATE').isin(self.STATE_LS))
+            # For zips > 5 digits, remove last 4 digits
+            .withColumn('ZipCode', sf.when(sf.length(sf.col('ZIP CODE')) > 5
+                                            ,sf.substring(sf.lit('00000') + sf.substring(sf.col('ZIP CODE'), 1,5), -5, 5))
+                                    .otherwise(sf.substring(sf.lit('00000') + sf.col('ZIP CODE'), -5, 5))
+                        )
+            .drop('PROVIDER TYPE TEXT')
+
+        )
+
+        return he_df
+
+    def format_hospital_owners(self):
+        """
+        This method will create the hospital all owners dataset after
+        extensive filtering.
+
+        Returns
+        -------
+            ha_df : pyspark DataFrame
+                This is the all owners dataset
+        """
+        ## Create the Hospital Enrollment Dataset
+        ha_df = self._get_cms_data(self.hoa_base_url)
+
+        # Format Dataset
+        ha_df = (ha_df
+            .filter(sf.col('ENROLLMENT STATE').isin(self.STATE_LS))
+            # For zips > 5 digits, remove last 4 digits
+            .withColumn('ZipCode', sf.when(sf.length(sf.col('ZIP CODE')) > 5
+                                            ,sf.substring(sf.lit('00000') + sf.substring(sf.col('ZIP CODE'), 1,5), -5, 5))
+                                    .otherwise(sf.substring(sf.lit('00000') + sf.col('ZIP CODE'), -5, 5))
+                        )
+            .drop('PROVIDER TYPE TEXT')
+
+        )
+
+        return ha_df
