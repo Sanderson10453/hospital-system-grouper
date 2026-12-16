@@ -452,6 +452,7 @@ class TinTable:
                                             (sf.regexp(sf.col('ORGANIZATION NAME - OWNER'), sf.lit(r'^(?i).*lifepoint health.*$')))
                                             ,sf.lit(0))
                                             .otherwise(sf.col('Filt')))
-        )
+                .filter(sf.col('Filt') == sf.lit(1))
+            )
 
         return ha_df
