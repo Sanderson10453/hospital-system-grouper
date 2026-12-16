@@ -400,8 +400,8 @@ class TinTable:
             .filter(sf.col('ENROLLMENT STATE').isin(self.STATE_LS))
             # For zips > 5 digits, remove last 4 digits
             .withColumn('ZipCode', sf.when(sf.length(sf.col('ZIP CODE')) > 5
-                                            ,sf.substring(sf.lit('00000') + sf.substring(sf.col('ZIP CODE'), 1,5), -5, 5))
-                                    .otherwise(sf.substring(sf.lit('00000') + sf.col('ZIP CODE'), -5, 5))
+                                            ,sf.substring(sf.concat(sf.lit('00000'), sf.substring(sf.col('ZIP CODE').cast(StringType())), 1,5), -5, 5))
+                                    .otherwise(sf.substring(sf.concat(sf.lit('00000'), sf.col('ZIP CODE').cast(StringType())), -5, 5))
                         )
             .drop('PROVIDER TYPE TEXT')
 
