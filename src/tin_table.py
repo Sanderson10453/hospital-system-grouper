@@ -397,15 +397,14 @@ class TinTable:
 
         # Format Dataset
         he_df = (he_df
-            .filter(sf.col('ENROLLMENT STATE').isin(self.STATE_LS))
-            # For zips > 5 digits, remove last 4 digits
-            .withColumn('ZipCode', sf.when(sf.length(sf.col('ZIP CODE')) > 5
-                                            ,sf.substring(sf.concat(sf.lit('00000'), sf.substring(sf.col('ZIP CODE').cast(StringType())), 1,5), -5, 5))
-                                    .otherwise(sf.substring(sf.concat(sf.lit('00000'), sf.col('ZIP CODE').cast(StringType())), -5, 5))
-                        )
-            .drop('PROVIDER TYPE TEXT')
-
-        )
+                    .filter(sf.col('ENROLLMENT STATE').isin(self.STATE_LS))
+                    # For zips > 5 digits, remove last 4 digits
+                    .withColumn('ZipCode', sf.when(sf.length(sf.col('ZIP CODE')) > 5
+                                                    ,sf.substring(sf.concat(sf.lit('00000'), sf.substring(sf.col('ZIP CODE').cast(StringType()), 1,5)), -5, 5))
+                                            .otherwise(sf.substring(sf.concat(sf.lit('00000'), sf.col('ZIP CODE').cast(StringType())), -5, 5))
+                                )
+                    .drop('PROVIDER TYPE TEXT', 'ZIP CODE')
+                )
 
         return he_df
 
@@ -419,19 +418,40 @@ class TinTable:
             ha_df : pyspark DataFrame
                 This is the all owners dataset
         """
+        ## Attributes
+        owner_code_ls = [1, 3, 34
+                         ,38, 39, 40
+                        #  ,25,35
+                         ]
+        organizational_owners_ls = [1, 3, 25
+                                    ,34, 35, 38
+                                    ,39, 40, 41
+                                    ,42, 43, 44]
+        list_41 = ['O20030909000033', 'O20040510000046', 'O20040510000367' #NYU Hospitals
+                    ,'O20040510000738', 'O20201026002996', 'O20230906001425'
+                    ,'O20151203002979' #Winfred Burke Rehab Center
+                    ,'O20031107000200', 'O20031107000163', 'O20081112000297' #Catholic Health Syst
+                    ,'O20071126000248', 'O20021009000006' #Albany Med
+                ]
         ## Create the Hospital Enrollment Dataset
         ha_df = self._get_cms_data(self.hoa_base_url)
 
         # Format Dataset
         ha_df = (ha_df
-            .filter(sf.col('ENROLLMENT STATE').isin(self.STATE_LS))
-            # For zips > 5 digits, remove last 4 digits
-            .withColumn('ZipCode', sf.when(sf.length(sf.col('ZIP CODE')) > 5
-                                            ,sf.substring(sf.lit('00000') + sf.substring(sf.col('ZIP CODE').cast(StringType()), 1,5), -5, 5))
-                                    .otherwise(sf.substring(sf.lit('00000') + sf.col('ZIP CODE').cast(StringType()), -5, 5))
-                        )
-            .drop('PROVIDER TYPE TEXT')
-
+                # Flagging Conditions to include
+                .withColumn('Filt', sf.when(sf.col('ENROLLMENT ID').isin(list_41), sf.lit(1)).otherwise(sf.lit(0)))
+                .withColumn('Filt', sf.when(sf.col('ROLE CODE - OWNER').cast(IntegerType()).isin(owner_code_ls)
+                                        ,sf.lit(1))
+                                        .otherwise(sf.col('Filt')))
+                .withColumn('Filt', sf.when((sf.col('ROLE CODE - OWNER').cast(IntegerType()).isin(organizational_owners_ls)) &
+                                            (sf.col('TYPE - OWNER') == sf.lit('O'))
+                                        ,sf.lit(1))
+                                        .otherwise(sf.col('Filt')))
+                # Remove Lifepoint Rehab
+                .withColumn('Filt', sf.when((sf.regexp(sf.col('ORGANIZATION NAME - OWNER'), sf.lit(r'^(?i).*lifepoint rehab.*$'))) |
+                                            (sf.regexp(sf.col('ORGANIZATION NAME - OWNER'), sf.lit(r'^(?i).*lifepoint health.*$')))
+                                            ,sf.lit(0))
+                                            .otherwise(sf.col('Filt')))
         )
 
         return ha_df
