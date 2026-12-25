@@ -1,27 +1,18 @@
 ## Imports
-import logging
-import os
-import re
-from datetime import date, timedelta
-from io import BytesIO
-from pathlib import Path
+from typing import Literal
 
-import pandas as pd
-import pyspark.pandas as pspd
 import requests
-import selenium.common.exceptions
-from meta_data import MetaData
-from pyspark.dbutils import DBUtils
-from pyspark.sql import SparkSession, Window, DataFrame
+from pyspark.sql import DataFrame
 from pyspark.sql import functions as sf
-from pyspark.sql.types import FloatType, IntegerType, StringType, StructField, StructType
-from requests.adapters import HTTPAdapter
-from selenium.webdriver.chrome.service import Service
-from selenium.webdriver.common.by import By
-from seleniumwire import webdriver
-from urllib3.util.retry import Retry
+from pyspark.sql.types import StringType, StructField, StructType
+
+from meta_data import MetaData
+
 
 class BronzeData(MetaData):
+
+    # Creating the list of sources for the ingest bronze
+    SOURCES = Literal["API", "CSV"]
 
 
     def fetch_total_rows(self, session: requests.Session, api_url: str) -> int:
@@ -96,14 +87,29 @@ class BronzeData(MetaData):
         return self.spark.table(table).where(sf.col("_source_dataset_id") == dataset_id).limit(1).count() > 0
 
 
-    def ingest_bronze(self, session: requests.Session, release: dict, table: str, page_size: int) -> int:
+    def ingest_bronze(self
+                        ,session: requests.Session
+                        ,release: dict
+                        ,table: str
+                        ,page_size: int
+                        ,source : SOURCES = "API") -> int:
         """Append the release to bronze with lineage columns; skip if already loaded. Returns rows written."""
+        # Checks if the data is loaded
         if self._release_already_loaded(table, release["dataset_id"]):
             self.log.info("Release %s (%s) already in %s; skipping load", release["dataset_id"], release["title"], table)
             return 0
 
-        rows = [r for page in self._iter_pages(session, release["api_url"], page_size) for r in page]
-        df = (self._rows_to_df(rows)
+        if source == "API":
+            rows = [r for page in self._iter_pages(session, release["api_url"], page_size) for r in page]
+            df = self._rows_to_df(rows)
+
+        elif source == "CSV":
+            data_bytes = self._load_additional_data(session, release["csv_url"])
+            df = self.create_additional_data_df(data_bytes)
+
+
+        # Creating the dataframe
+        df = (df
               .withColumn("_ingested_at", sf.current_timestamp())
               .withColumn("_source_dataset_id", sf.lit(release["dataset_id"]))
               .withColumn("_source_modified", sf.to_date(sf.lit(release["modified"]))))
@@ -113,8 +119,8 @@ class BronzeData(MetaData):
         else:
             # Column mapping keeps the raw CMS column names (spaces, hyphens) unchanged in bronze.
             df.writeTo(table).tableProperty("delta.columnMapping.mode", "name").create()
-        self.log.info("Wrote %d rows for %s to %s", len(rows), release["dataset_id"], table)
-        return len(rows)
+        self.log.info("Wrote %d rows for %s to %s", df.count(), release["dataset_id"], table)
+        return df.count()
 
 
     # rows_written = ingest_bronze(http, enrollments, BRONZE_TABLE, PAGE_SIZE)
@@ -123,3 +129,16 @@ class BronzeData(MetaData):
     # display(spark.sql(f"""
     #     SELECT _source_dataset_id, _source_modified, COUNT(*) AS row_count, MAX(_ingested_at) AS ingested_at
     #     FROM {BRONZE_TABLE} GROUP BY ALL ORDER BY _source_modified DESC"""))
+
+
+
+    ### Creating the table in notebooks
+    # Create the enrollment table because there's a chance data was loaded
+    # enrollments, hoa = self.get_latest_cms_meta_data()
+    # additional_data = {"Hospital Additional Addresses" : f"{self.CATALOG}.{self.SCHEMA}.bronze_hospital_additional_addresses"
+    #                     ,"Hospital Additional NPIs" : f"{self.CATALOG}.{self.SCHEMA}.bronze_hospital_additional_npis"}
+
+    # # Loop to load the data from additional files
+    # for name, (data_bytes, csv_url) in self._load_additional_data(self.http).items():
+    #     info = self.get_additional_file_metadata(name, csv_url)
+    #     df = self.create_additional_data_df(data_bytes)

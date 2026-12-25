@@ -1,24 +1,15 @@
 ## Imports
+import io
 import logging
-import os
 import re
-from datetime import date, timedelta
-from io import BytesIO
-from pathlib import Path
 
-import pandas as pd
-import pyspark.pandas as pspd
+import pyarrow.csv as pa
 import requests
-import selenium.common.exceptions
 from pyspark.dbutils import DBUtils
-from pyspark.sql import SparkSession, Window, DataFrame
-from pyspark.sql import functions as sf
-from pyspark.sql.types import FloatType, IntegerType, StringType, StructField, StructType
+from pyspark.sql import DataFrame, SparkSession
 from requests.adapters import HTTPAdapter
-from selenium.webdriver.chrome.service import Service
-from selenium.webdriver.common.by import By
-from seleniumwire import webdriver
 from urllib3.util.retry import Retry
+
 
 ## Formatters
 def identifier(value: str) -> str:
@@ -74,6 +65,10 @@ class MetaData:
 
     # Id for CMS API Data
     UUID_RE = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+
+    # CMS API
+    RESOURCES_URL = "https://data.cms.gov/data-api/v1/dataset-resources"
+    ADDITIONAL_FILES = ("Hospital Additional Addresses", "Hospital Additional NPIs")
 
 
     def __init__(self):
@@ -163,7 +158,7 @@ class MetaData:
         return catalog
 
 
-    def _extract_uuid(self, url: str):
+    def _extract_uuid(self, url: str) -> str:
         """Return the first dataset UUID found in a data.cms.gov URL, or None."""
         # The regex match on UUID on the page
         match = self.UUID_RE.search(url or "")
@@ -217,7 +212,7 @@ class MetaData:
                  info["temporal_start"], info["temporal_end"])
         return info
 
-    def get_latest_cms_meta_data(self):
+    def get_latest_cms_meta_data(self) -> dict:
         """
         This method grabs the metadata from the CMS API for data related to
             - Dataset Title
@@ -247,3 +242,119 @@ class MetaData:
         hoa = self.resolve_latest(cms_catalog, self.HOA_SERIES_ID)  # identifies the real title of the 'HOA' dataset
 
         return self.enrollments, hoa
+
+
+    def _get_additional_urls(self, session : requests.Session, params: dict = None) -> dict:
+        """
+        Using the meta data from the enrollments dataset to send a request to grab the additional addresses and NPI urls.
+
+        Parameters
+        ----------
+            session : requests.Session
+                The session used to send the requests
+
+        Returns
+        -------
+            urls : dict
+                A dictionary of the urls for the additional data
+        """
+
+        ## Attributes
+        additional_file_url = f"{self.RESOURCES_URL}/{self.enrollments['dataset_id']}"
+        extra_files = self._get_json(session, additional_file_url)['data']
+        urls = {}
+
+        ## Loop to grab additional files
+        for name in self.ADDITIONAL_FILES:
+            csv_url = next((file['downloadURL'] for file in extra_files if file['name'].startswith(name)), None)
+
+            # Catching erorrs
+            if csv_url is None:
+                raise LookupError(f"Crap, couldn't find CSV associated with: {name}")
+
+            urls[name] = csv_url
+
+        return urls
+
+    def _load_additional_data(self, session : requests.Session, csv_url : str, params : dict = None) -> io.BytesIO:
+        """
+        Download the additional data from the supplied url and create a data stream
+
+        Parameters
+        ----------
+            session : requests.Session
+                The session used to send the requests
+
+            csv_url : str
+                The URL the CSV was downloaded from
+
+        Returns
+        -------
+            io.BytesIO of csv data
+        """
+
+        # Getting the response
+        resp = session.get(csv_url, params = params, timeout=(self.CONNECT_TIMEOUT_S, self.READ_TIMEOUT_S))
+        resp.raise_for_status()
+
+        return io.BytesIO(resp.content)
+
+    def get_additional_file_metadata(self, name : str, csv_url : str) -> dict:
+        """
+        Grabs the metadata from the additional address and NPIs files from CMS.
+
+        Parameters
+        ----------
+            name : str
+                The dataset's title
+
+            csv_url : str
+                The URL the CSV was downloaded from
+
+        Returns
+        -------
+            info : dict
+                The dataset metadata
+        """
+        ## Attributes
+        enrollments_dict = self.enrollments
+        info = {
+            "series_title": name,
+            "series_id": enrollments_dict['series_id'], # Pulling from Enrollments dataset
+            "dataset_id": f"{name}_{enrollments_dict['modified']}",
+            "title": f"{name} : {enrollments_dict['temporal_start']}",
+            "modified": enrollments_dict['modified'],
+            "temporal_start": enrollments_dict['temporal_start'],
+            "temporal_end": enrollments_dict['temporal_end'],
+            "api_url": None,
+            "csv_url": csv_url,
+            }
+
+        self.log.info("Resolved '%s' -> %s (dataset_id=%s, modified=%s, period %s..%s)",
+                 info["series_title"], info["title"], info["dataset_id"], info["modified"],
+                 info["temporal_start"], info["temporal_end"])
+        return info
+
+    def create_additional_data_df(self, data_bytes : io.BytesIO) -> DataFrame:
+        """
+        Creates a pyspark dataframe from the additional data bytes.
+
+        Parameters
+        ----------
+            data_bytes : io.BytesIO
+                Yummy, the CSV data from the response
+
+        Returns
+        -------
+            df : pyspark DataFrame
+                The table of additional data
+        """
+        ## Attributes
+        # Moving to start of data
+        data_bytes.seek(0)
+
+        # Creating the a pyarrow table then to pyspark
+        # TBH, it might be worth using pandas instead
+        pa_df = pa.read_csv(data_bytes)
+
+        return self.spark.createDataFrame(pa_df)
