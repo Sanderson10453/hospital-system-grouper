@@ -198,7 +198,7 @@ class GoldFormatters(SilverData):
             df_filt = self._empty_string_to_null(df = df_filt, fix_col = 'DOING BUSINESS AS NAME')
 
             # Creating a group id for associate id
-            df_filt = self._create_group_id(df = df_filt, grp_col = 'ASSOCIATE ID')
+            df_filt = self._create_group_id(df = df_filt, grp_col = 'ASSOCIATE ID', output_name = 'Assoc_Group_Id')
 
             return df_filt
 
