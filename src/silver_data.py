@@ -113,7 +113,7 @@ class SilverData(BronzeData):
 
 
         """
-        # Creating windoiw function
+        # Creating window function
         w = Window.partitionBy(*keys).orderBy(sf.col(order_col).desc())
 
         # Taking the unique rows
