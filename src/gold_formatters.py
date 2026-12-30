@@ -16,6 +16,7 @@ class GoldFormatters(SilverData):
     CMS_TYPE = Literal["OWNERS", "ENROLLMENTS"]
 
     def __init__(self):
+        super().__init__()
         self.OWNER_CODES = [1, 3, 34
                          ,38, 39, 40
                         #  ,25,35
@@ -33,7 +34,7 @@ class GoldFormatters(SilverData):
 
 
     ## Helpers
-    def _create_group_id(self, df : DataFrame, grp_col : Column) -> DataFrame:
+    def _create_group_id(self, df : DataFrame, grp_col : Column, output_name : str) -> DataFrame:
         """
         This helper creates a group id as a column on a dataframe
 
@@ -45,16 +46,19 @@ class GoldFormatters(SilverData):
             grp_col : a pyspark column
                 The column to have a group ID made over
 
+            output_name : str
+                What you want to call the new id
+
         Returns
         -------
             df : a pyspark DataFrame with a group id for the given col
         """
 
         # Creating window function
-        w = Window.partitionBy(grp_col).orderBy(grp_col)
+        w = Window.orderBy(grp_col)
 
         # Create the group id
-        return df.withColumn(f'{grp_col}_Id', sf.dense_rank().over(w))
+        return df.withColumn('Assoc_Group_Id', sf.dense_rank().over(w))
 
     def _empty_string_to_null(self, df: DataFrame, fix_col : Column) -> DataFrame:
         """
@@ -208,7 +212,7 @@ class GoldFormatters(SilverData):
                                , 'ASSOCIATE ID - OWNER', 'TYPE - OWNER', 'ROLE CODE - OWNER'
                                ,'ROLE TEXT - OWNER', 'FIRST NAME - OWNER', 'LAST NAME - OWNER'
                                ,'ORGANIZATION NAME - OWNER', 'DOING BUSINESS AS NAME - OWNER', 'PERCENTAGE OWNERSHIP', 'STATE - OWNER')
-                        .withColumn('Owner_Name', sf.concat(sf.col('FIRST NAME - OWNER'), ' ', sf.col('LAST NAME - OWNER')))
+                        .withColumn('Owner_Name', sf.concat(sf.col('FIRST NAME - OWNER'), sf.lit(' '), sf.col('LAST NAME - OWNER')))
                         .distinct())
             return df_filt
 
