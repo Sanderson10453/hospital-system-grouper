@@ -4,6 +4,8 @@ import re
 from pyspark.sql import DataFrame, Window
 from pyspark.sql import functions as sf
 
+from bronze_data import BronzeData
+
 
 ## Main Class
 class SilverData(BronzeData):
@@ -116,3 +118,36 @@ class SilverData(BronzeData):
 
         # Taking the unique rows
         return df.withColumn("_rn", sf.row_number().over(w)).where("_rn = 1").drop("_rn")
+
+    def build_silver(self, bronze_table : str, dataset_id : str) -> DataFrame:
+        """
+        Builds the silver table for the input table.
+
+        Parameters
+        ----------
+            bronze_table : str
+                This is the name of the bronze table to be cast and formatted to a silver table
+
+            dataset_id : str
+                This is the dataset id of the bronze table
+
+        Returns
+        -------
+            df : spark DataFrame
+                The bronze dataset cast to a silver dataframe
+        """
+        # Creating the dataset
+        df = self.spark.table(bronze_table).where(sf.col('_source_dataset_id') == dataset_id)
+
+        ## Formatting
+        # Trimming strings and changing columns to snake case
+        df = self._trim_strings(self._clean_column_names(df))
+
+        # Casting the data
+        df = self.cast_types(df).withColumn("state", sf.upper("state")).where(sf.col("state").isin(self.KEEP_STATES))
+
+        # Fixing short zip codes found in New England
+        df = self.fix_zip(df, "zip_code", "state", self.ZIP_FIX_STATES)
+
+        # Returning a unique dataset
+        return self.dedupe(df, self.BUSINESS_KEY)

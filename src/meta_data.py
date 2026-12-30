@@ -89,9 +89,13 @@ class MetaData:
         self.ZIP_FIX_STATES = csv_list(self.dbutils.widgets.get("zip_fix_states"))
         self.PAGE_SIZE = int(self.dbutils.widgets.get("page_size"))
         self.FRESHNESS_DAYS = int(self.dbutils.widgets.get("freshness_days"))
+        self.BUSINESS_KEY = ['enrollment_id']   # The unique key
 
         # Creating the session
         self.http = build_session()
+
+        # To ensure this doesn't fail later
+        self.enrollments = None
 
 
         # Logging
@@ -260,6 +264,8 @@ class MetaData:
         """
 
         ## Attributes
+        if self.enrollments is None:
+            self.get_latest_cms_meta_data()
         additional_file_url = f"{self.RESOURCES_URL}/{self.enrollments['dataset_id']}"
         extra_files = self._get_json(session, additional_file_url)['data']
         urls = {}
@@ -317,6 +323,8 @@ class MetaData:
                 The dataset metadata
         """
         ## Attributes
+        if self.enrollments is None:
+            self.get_latest_cms_meta_data()
         enrollments_dict = self.enrollments
         info = {
             "series_title": name,
