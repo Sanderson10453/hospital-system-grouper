@@ -13,10 +13,8 @@ from gold_formatters import GoldFormatters
 ## Main Class
 class GoldNetworks(GoldFormatters):
 
-    def __init__(self):
-        ## Attributes
-        self.NETWORK_KEY_1 = 'ASSOCIATE ID'
-        self.NETWORK_KEY_1_ID = 'Assoc_Group_Id'
+    NETWORK_KEY_1 = 'ASSOCIATE ID'
+    NETWORK_KEY_1_ID = 'Assoc_Group_Id'
 
     ## Methods
     def associate_id_network(self, he_df : DataFrame, ha_df : DataFrame) -> DataFrame:
@@ -42,7 +40,7 @@ class GoldNetworks(GoldFormatters):
                         .join(he_df.select('ASSOCIATE ID', 'Assoc_Group_Id')
                             ,how = 'inner'
                             ,on = 'ASSOCIATE ID')
-                        .withColumn('Owner_Name_Code', sf.concat(sf.col('Owner_Name'), ' ', sf.col('ASSOCIATE ID - OWNER')))
+                        .withColumn('Owner_Name_Code', sf.concat(sf.col('Owner_Name'), sf.lit(' '), sf.col('ASSOCIATE ID - OWNER')))
                         .distinct()
                     )
         return ha_df_ids
