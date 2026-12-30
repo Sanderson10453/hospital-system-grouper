@@ -12,9 +12,11 @@ from gold_formatters import GoldFormatters
 
 ## Main Class
 class GoldNetworks(GoldFormatters):
-    ## Attributes
-    NETWORK_KEY_1 = 'ASSOCIATE ID'
-    NETWORK_KEY_1_ID = 'Assoc_Group_Id'
+
+    def __init__(self):
+        ## Attributes
+        self.NETWORK_KEY_1 = 'ASSOCIATE ID'
+        self.NETWORK_KEY_1_ID = 'Assoc_Group_Id'
 
     ## Methods
     def associate_id_network(self, he_df : DataFrame, ha_df : DataFrame) -> DataFrame:
