@@ -76,12 +76,12 @@ class SilverData(BronzeData):
         elif data_source == "OWNERS":
             # Flag cols that will be cast to bools
             data_cols = df.columns
-            flags = data_cols[data_cols.index('created_for_acquisition_owner') : data_cols.index('_ingested_at') -1]
+            flags = data_cols[data_cols.index('created_for_acquisition_owner') : data_cols.index('_ingested_at')]
 
             for c in self.DATE_COLUMNS_HA:
                 df = df.withColumn(c, sf.expr(f"try_cast({c} AS DATE)"))
 
-        elif data_source == "ADDITIONAL_ADDRESS" or data_source == "ADDITIONAL_NPI":
+        elif data_source in ("ADDITIONAL_ADDRESS", "ADDITIONAL_NPI"):
             return df
 
         for c in flags:
