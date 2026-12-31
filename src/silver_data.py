@@ -1,5 +1,6 @@
 ## Imports
 import re
+from typing import Literal
 
 from pyspark.sql import DataFrame, Window
 from pyspark.sql import functions as sf
@@ -11,7 +12,9 @@ from bronze_data import BronzeData
 class SilverData(BronzeData):
 
     ## Attributes
-    DATE_COLUMNS = ["incorporation_date", "reh_conversion_date"]
+    CMS_TYPE = Literal["OWNERS", "ENROLLMENTS", "ADDITIONAL_ADDRESS", "ADDITIONAL_NPI"]
+    DATE_COLUMNS_HE = ["incorporation_date", "reh_conversion_date"]
+    DATE_COLUMNS_HA = ["association_date_owner"]
     FLAG_COLUMNS_EXTRA = ["multiple_npi_flag", "reh_conversion_flag"]  # plus every subgroup_* Y/N column
 
     ## Helper Methods
@@ -53,7 +56,7 @@ class SilverData(BronzeData):
         ])
 
 
-    def cast_types(self, df) -> DataFrame:
+    def cast_types(self, df, data_source : CMS_TYPE) -> DataFrame:
         """
         Cast yyyy-MM-dd text to DATE and Y/N flags to BOOLEAN (bad values become NULL, not errors).
 
@@ -67,8 +70,17 @@ class SilverData(BronzeData):
         flags = [c for c in df.columns if (c.startswith("subgroup_") and not c.endswith("_text"))] + self.FLAG_COLUMNS_EXTRA
 
         # Starting the loop for casting dates and bools
-        for c in self.DATE_COLUMNS:
-            df = df.withColumn(c, sf.expr(f"try_cast({c} AS DATE)"))
+        if data_source == "ENROLLMENTS":
+            for c in self.DATE_COLUMNS_HE:
+                df = df.withColumn(c, sf.expr(f"try_cast({c} AS DATE)"))
+
+        elif data_source == "OWNERS":
+            for c in self.DATE_COLUMNS_HA:
+                df = df.withColumn(c, sf.expr(f"try_cast({c} AS DATE)"))
+
+        elif data_source == "ADDITIONAL_ADDRESS" or data_source == "ADDITIONAL_NPI":
+            pass
+
         for c in flags:
             df = df.withColumn(c, sf.when(sf.col(c) == "Y", True).when(sf.col(c) == "N", False))
 
@@ -119,7 +131,7 @@ class SilverData(BronzeData):
         # Taking the unique rows
         return df.withColumn("_rn", sf.row_number().over(w)).where("_rn = 1").drop("_rn")
 
-    def build_silver(self, bronze_table : str, dataset_id : str) -> DataFrame:
+    def build_silver(self, bronze_table : str, dataset_id : str, data_source : CMS_TYPE) -> DataFrame:
         """
         Builds the silver table for the input table.
 
@@ -144,7 +156,7 @@ class SilverData(BronzeData):
         df = self._trim_strings(self._clean_column_names(df))
 
         # Casting the data
-        df = self.cast_types(df).withColumn("state", sf.upper("state")).where(sf.col("state").isin(self.KEEP_STATES))
+        df = self.cast_types(df, data_source).withColumn("state", sf.upper("state")).where(sf.col("state").isin(self.KEEP_STATES))
 
         # Fixing short zip codes found in New England
         df = self.fix_zip(df, "zip_code", "state", self.ZIP_FIX_STATES)
