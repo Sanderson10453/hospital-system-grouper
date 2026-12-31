@@ -92,47 +92,39 @@ class GoldFormatters(SilverData):
             df_filt : spark DataFrame
                 The all owners dataframe filtered down of these specific owners
         """
-        ## Filtering
-        df_filt = (df
-                    .filter(~sf.col('title_owner').rlike('(?i).*secretary.*')) #New Flag, Trying to get rid of George H Brunner
-                    .filter(sf.col('associate_id_owner')!='8426452194') #Temp Fix: Removing person who links Guthrie and Oneida Systems
-                    .filter(sf.col('associate_id_owner')!='2264795889') #Temp fix for Lawrence Memorial and UF Shands
-                    .filter(sf.col('associate_id_owner')!='1759295363') #Temp fix for SUNY Upstate
-                    .filter(sf.col('associate_id_owner')!='7618165382') #Temp fix for Beth Israel Lahey and Lawrence General
+        ## Attributes
+        owner_field = sf.col('associate_id_owner')
+        enrollment_field = sf.col('enrollment_id')
+        associate_date_field = sf.expr('try_cast(association_date_owner as DATE')
 
-                    ### Fixing Encompass Health, the bane of my existance
-                    .filter(((sf.col('associate_id_owner')!='8325958515')|
-                                (sf.col('associate_id_owner')!='8426962465')) &  #Removing UPMC from Encompass
-                                (sf.col('association_date_owner')!='2009-11-01'))
-                    .filter(sf.col('associate_id_owner')!='8628213717') #Removing link between Cleveland Clinic and Encompass Health, who are affiliated
-                    .filter((sf.col('associate_id_owner')!='0446597454') & #Removing link between Cleveland Clinic and Encompass Health, who are affiliated
-                                (sf.col('enrollment_id')!='O20130320000202'))
-                    .filter((sf.col('associate_id_owner')!='1850203555') & #Removing link between Cleveland Clinic and Encompass Health, who are affiliated
-                                (sf.col('enrollment_id')!='O20130320000202'))
-                    .filter(sf.col('associate_id_owner')!='8123240827') #Removing link between Cleveland Clinic and Encompass Health, who are affiliated
-                    .filter((sf.col('associate_id_owner')!='7012976152') & #Removing link between Encompass Health and Heritage Valley, who have a joint venture
-                                (sf.col('enrollment_id')!='O20030826000035'))
-                    .filter((sf.col('associate_id_owner')!='2860523180') & #Removing link between Encompass Health and Geisinger, who have a joint venture
-                                (sf.col('enrollment_id')!='O20070928000757'))
-                    .filter((sf.col('associate_id_owner')!='8729996608') | #Removing link between Encompass Health and Lee Health, who have a joint venture
-                                (sf.col('enrollment_id')!='O20220415000468'))
-                    .filter((sf.col('associate_id_owner')!='9335672146') & #Removing link between Encompass Health and Lee Health, who have a joint venture
-                                (sf.col('enrollment_id')!='O20220415000468'))
-                    .filter((sf.col('associate_id_owner')!='0648624288') | #Removing link between Encompass Health and UMass - they have a joint venture (80% to Encompass)
-                                (sf.col('enrollment_id')!='O20030102000006'))
+        # Just straight up drop these associate ids
+        drop_owners = ['8426452194', '2264795889' # Removing person who links Guthrie and Oneida Systems;  Lawrence Memorial and UF Shands;
+                        ,'1759295363', '7618165382' # SUNY Upstate; Beth Israel Lahey and Lawrence General
+                        ,'8628213717', '8123240827'   # Cleveland Clinic and Encompass Health, who are affiliated;
+                        ,'2668464538'   # Wyoming County and Niagra Falls Memorial, via Mark Wright
+                        ]
 
-                    ## Other Filtering
-                    .filter(sf.col('associate_id_owner') != '2668464538') # Removing link b/w Wyoming County and Niagra Falls Memorial, via Mark Wright
-                    .filter((sf.col('associate_id_owner') != '2668464538') & (sf.col('association_date_owner').try_cast(DateType()) >= datetime(2020, 1, 1)))  # Removing link between LECOM and Penn
-                    .filter((sf.col('associate_id_owner') != '3173761160') & (sf.col('enrollment_id')!= 'O20050614000133'))  # Removing link between AHN and Penn - joint Venture
-                    .filter((sf.col('associate_id_owner') != '9830564046') & (sf.col('association_date_owner').try_cast(DateType()) >= datetime(2024, 1, 1)))  # Removing link between Trinity and Holy Redeemer
-                    # .filter((sf.col('associate_id_owner')!='5698855120')) #Removing link between Encompass Health and UMass - they have a joint venture (80% to Encompass)
-                    .filter((sf.col('associate_id_owner')!='8022399260') & #Removing link between ConeMaugh and Tampa
-                            (sf.col('enrollment_id')!='O20150317000385'))
-                    .filter((sf.col('associate_id_owner')!='8022399260') & #Removing link between ConeMaugh and Tampa
-                            (sf.col('enrollment_id')!='O20150227000818'))
+        # Remove them when they're paired
+        drop_pairs = [('0446597454' , 'O20130320000202'), ('1850203555', 'O20130320000202')    # Cleveland Clinic and Encompass Health, who are affiliated
+                        ,('7012976152', 'O20030826000035'), ('2860523180', 'O20070928000757')  # Encompass Health and Heritage Valley, who have a joint venture; Encompass Health and Geisinger, who have a joint venture
+                        ,('8729996608', 'O20220415000468'), ('9335672146', 'O20220415000468')  # Encompass Health and Lee Health, who have a joint venture
+                        ,('0648624288', 'O20030102000006'), ('8022399260', 'O20150317000385')  # Encompass Health and UMass - they have a joint venture (80% to Encompass); Removing link between ConeMaugh and Tampa
+                        ,('8022399260', 'O20150227000818'), ('9830564046', 'O20050614000133')   # Removing link between ConeMaugh and Tampa; AHN and Penn - joint Venture
+                    ]
+
+        ## Creating filter criteria
+        remove_crit = (
+                        sf.col(sf.col('title_owner').rlike('(?i).*secretary.*')) |  # Trying to get rid of George H Brunner
+                        owner_field.isin(drop_owners) |
+                        (owner_field.isin('8325958515', '8426962465') & (associate_date_field == '2009-11-01')) | # Removing UPMC from Encompass
+                        ((owner_field == '9830564046') & (associate_date_field < '2024-01-01')) # Removing link between Trinity and Holy Redeemer
                     )
-        return df_filt
+
+        # Adding to criteria
+        for oid, eid in drop_pairs:
+            remove_crit = remove_crit | ((enrollment_field == oid) & (owner_field == eid))
+
+        return df.filter(~sf.coalesce(remove_crit, sf.lit(False)))
 
 
     def _filter_owners_data(self, df) -> DataFrame:
