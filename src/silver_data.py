@@ -65,21 +65,24 @@ class SilverData(BronzeData):
             df : pyspark dataframe
                 The Pyspark dataframe to have fields casted to the correct types
         """
-
-        ## Attributes - Creating a list of the bool flag columhns
-        flags = [c for c in df.columns if (c.startswith("subgroup_") and not c.endswith("_text"))] + self.FLAG_COLUMNS_EXTRA
-
         # Starting the loop for casting dates and bools
         if data_source == "ENROLLMENTS":
+            # Flag cols that will be cast to bools
+            flags = [c for c in df.columns if (c.startswith("subgroup_") and not c.endswith("_text"))] + self.FLAG_COLUMNS_EXTRA
+
             for c in self.DATE_COLUMNS_HE:
                 df = df.withColumn(c, sf.expr(f"try_cast({c} AS DATE)"))
 
         elif data_source == "OWNERS":
+            # Flag cols that will be cast to bools
+            data_cols = df.columns
+            flags = data_cols[data_cols.index('created_for_acquisition_owner') : data_cols.index('_ingested_at') -1]
+
             for c in self.DATE_COLUMNS_HA:
                 df = df.withColumn(c, sf.expr(f"try_cast({c} AS DATE)"))
 
         elif data_source == "ADDITIONAL_ADDRESS" or data_source == "ADDITIONAL_NPI":
-            pass
+            return df
 
         for c in flags:
             df = df.withColumn(c, sf.when(sf.col(c) == "Y", True).when(sf.col(c) == "N", False))
