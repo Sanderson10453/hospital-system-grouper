@@ -55,6 +55,28 @@ class SilverData(BronzeData):
             for c, t in df.dtypes
         ])
 
+    def _col_index(self, df : DataFrame, start_col : str, end_col : str) -> list:
+        """
+        This helper will return a list of columns from the start to end column (excl. last col)
+
+        Parameters
+        ----------
+            df : spark dataframe
+                The dataframe to construct the column list from
+
+            start_col : str
+                The first column in the column list
+
+            end_col : str
+                The column after the last column you want to include
+
+        Returns
+        -------
+            col_ls : list
+                A list of the columns of interest
+        """
+        cols = df.columns
+        return cols[cols.index(start_col) : cols.index(end_col)]
 
     def cast_types(self, df, data_source : CMS_TYPE) -> DataFrame:
         """
@@ -75,8 +97,7 @@ class SilverData(BronzeData):
 
         elif data_source == "OWNERS":
             # Flag cols that will be cast to bools
-            data_cols = df.columns
-            flags = data_cols[data_cols.index('created_for_acquisition_owner') : data_cols.index('_ingested_at')]
+            flags = self._col_index(df, 'created_for_acquisition_owner', '_ingested_at')
 
             for c in self.DATE_COLUMNS_HA:
                 df = df.withColumn(c, sf.expr(f"try_cast({c} AS DATE)"))
@@ -126,7 +147,21 @@ class SilverData(BronzeData):
         """
         Keep one row per business key (latest by order_col).
 
+        Paramters
+        ---------
+            df : spark DataFrame
+                The spark dataframe to dedupe
 
+            keys : list
+                The unique keys of the dataset
+
+            order_col : str
+                The column that lets us know the most recent values per unique Ids
+
+        Returns
+        -------
+            df : spark DataFrame
+                A deduplicated spark dataframe
         """
         # Creating window function
         w = Window.partitionBy(*keys).orderBy(sf.col(order_col).desc())
@@ -161,8 +196,38 @@ class SilverData(BronzeData):
         # Casting the data
         df = self.cast_types(df, data_source).withColumn("state", sf.upper("state")).where(sf.col("state").isin(self.KEEP_STATES))
 
-        # Fixing short zip codes found in New England
-        df = self.fix_zip(df, "zip_code", "state", self.ZIP_FIX_STATES)
 
-        # Returning a unique dataset
-        return self.dedupe(df, self.BUSINESS_KEY)
+        if data_source == "ENROLLMENTS":
+            # Fixing short zip codes found in New England
+            df = self.fix_zip(df, "zip_code", "state", self.ZIP_FIX_STATES)
+
+            # Returning a unique dataset
+            return self.dedupe(df, self.BUSINESS_KEY)
+
+        elif data_source == "OWNERS":
+            # Fixing short zip codes found in New England
+            df = self.fix_zip(df, 'zip_code_owner', 'state_owner', self.ZIP_FIX_STATES)
+
+            # Returning a unique dataset
+            unique_keys = self.BUSINESS_KEY
+            unique_keys.extend(['associate_id', 'associate_id_owner'])
+
+            return self.dedupe(df, unique_keys)
+
+        elif data_source == "ADDITIONAL_ADDRESS":
+            # Fixing short zip codes found in New England
+            df = self.fix_zip(df, 'zip_code', 'state', self.ZIP_FIX_STATES)
+
+            # Returning a unique dataset
+            all_cols = self._col_index(df, 'address_line_1', '_ingested_at')
+            unique_keys = self.BUSINESS_KEY
+            unique_keys.extend(all_cols)
+
+            return self.dedupe(df, unique_keys)
+
+        elif data_source == "ADDITIONAL_NPI":
+            # Returning a unique dataset
+            unique_keys = self.BUSINESS_KEY
+            unique_keys.extend(['NPI'])
+
+            return self.dedupe(df, unique_keys)
