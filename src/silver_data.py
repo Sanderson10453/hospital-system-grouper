@@ -193,11 +193,11 @@ class SilverData(BronzeData):
         # Trimming strings and changing columns to snake case
         df = self._trim_strings(self._clean_column_names(df))
 
-        # Casting the data
-        df = self.cast_types(df, data_source).withColumn("state", sf.upper("state")).where(sf.col("state").isin(self.KEEP_STATES))
-
 
         if data_source == "ENROLLMENTS":
+            # Casting the data
+            df = self.cast_types(df, data_source).withColumn("state", sf.upper("state")).where(sf.col("state").isin(self.KEEP_STATES))
+
             # Fixing short zip codes found in New England
             df = self.fix_zip(df, "zip_code", "state", self.ZIP_FIX_STATES)
 
@@ -205,6 +205,9 @@ class SilverData(BronzeData):
             return self.dedupe(df, self.BUSINESS_KEY)
 
         elif data_source == "OWNERS":
+            # Casting the data
+            df = self.cast_types(df, data_source).withColumn("state_owner", sf.upper("state_owner")).where(sf.col("state_owner").isin(self.KEEP_STATES))
+
             # Fixing short zip codes found in New England
             df = self.fix_zip(df, 'zip_code_owner', 'state_owner', self.ZIP_FIX_STATES)
 
@@ -215,6 +218,9 @@ class SilverData(BronzeData):
             return self.dedupe(df, unique_keys)
 
         elif data_source == "ADDITIONAL_ADDRESS":
+            # Casting the data
+            df = self.cast_types(df, data_source).withColumn("state", sf.upper("state")).where(sf.col("state").isin(self.KEEP_STATES))
+
             # Fixing short zip codes found in New England
             df = self.fix_zip(df, 'zip_code', 'state', self.ZIP_FIX_STATES)
 
