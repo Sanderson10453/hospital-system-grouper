@@ -95,41 +95,41 @@ class GoldFormatters(SilverData):
         ## Filtering
         df_filt = (df
                     .filter(~sf.col('title_owner').rlike('(?i).*secretary.*')) #New Flag, Trying to get rid of George H Brunner
-                    .filter(sf.col('associated_id_owner')!='8426452194') #Temp Fix: Removing person who links Guthrie and Oneida Systems
-                    .filter(sf.col('associated_id_owner')!='2264795889') #Temp fix for Lawrence Memorial and UF Shands
-                    .filter(sf.col('associated_id_owner')!='1759295363') #Temp fix for SUNY Upstate
-                    .filter(sf.col('associated_id_owner')!='7618165382') #Temp fix for Beth Israel Lahey and Lawrence General
+                    .filter(sf.col('associate_id_owner')!='8426452194') #Temp Fix: Removing person who links Guthrie and Oneida Systems
+                    .filter(sf.col('associate_id_owner')!='2264795889') #Temp fix for Lawrence Memorial and UF Shands
+                    .filter(sf.col('associate_id_owner')!='1759295363') #Temp fix for SUNY Upstate
+                    .filter(sf.col('associate_id_owner')!='7618165382') #Temp fix for Beth Israel Lahey and Lawrence General
 
                     ### Fixing Encompass Health, the bane of my existance
-                    .filter(((sf.col('associated_id_owner')!='8325958515')|
-                                (sf.col('associated_id_owner')!='8426962465')) &  #Removing UPMC from Encompass
+                    .filter(((sf.col('associate_id_owner')!='8325958515')|
+                                (sf.col('associate_id_owner')!='8426962465')) &  #Removing UPMC from Encompass
                                 (sf.col('association_date_owner')!='2009-11-01'))
-                    .filter(sf.col('associated_id_owner')!='8628213717') #Removing link between Cleveland Clinic and Encompass Health, who are affiliated
-                    .filter((sf.col('associated_id_owner')!='0446597454') & #Removing link between Cleveland Clinic and Encompass Health, who are affiliated
+                    .filter(sf.col('associate_id_owner')!='8628213717') #Removing link between Cleveland Clinic and Encompass Health, who are affiliated
+                    .filter((sf.col('associate_id_owner')!='0446597454') & #Removing link between Cleveland Clinic and Encompass Health, who are affiliated
                                 (sf.col('enrollment_id')!='O20130320000202'))
-                    .filter((sf.col('associated_id_owner')!='1850203555') & #Removing link between Cleveland Clinic and Encompass Health, who are affiliated
+                    .filter((sf.col('associate_id_owner')!='1850203555') & #Removing link between Cleveland Clinic and Encompass Health, who are affiliated
                                 (sf.col('enrollment_id')!='O20130320000202'))
-                    .filter(sf.col('associated_id_owner')!='8123240827') #Removing link between Cleveland Clinic and Encompass Health, who are affiliated
-                    .filter((sf.col('associated_id_owner')!='7012976152') & #Removing link between Encompass Health and Heritage Valley, who have a joint venture
+                    .filter(sf.col('associate_id_owner')!='8123240827') #Removing link between Cleveland Clinic and Encompass Health, who are affiliated
+                    .filter((sf.col('associate_id_owner')!='7012976152') & #Removing link between Encompass Health and Heritage Valley, who have a joint venture
                                 (sf.col('enrollment_id')!='O20030826000035'))
-                    .filter((sf.col('associated_id_owner')!='2860523180') & #Removing link between Encompass Health and Geisinger, who have a joint venture
+                    .filter((sf.col('associate_id_owner')!='2860523180') & #Removing link between Encompass Health and Geisinger, who have a joint venture
                                 (sf.col('enrollment_id')!='O20070928000757'))
-                    .filter((sf.col('associated_id_owner')!='8729996608') | #Removing link between Encompass Health and Lee Health, who have a joint venture
+                    .filter((sf.col('associate_id_owner')!='8729996608') | #Removing link between Encompass Health and Lee Health, who have a joint venture
                                 (sf.col('enrollment_id')!='O20220415000468'))
-                    .filter((sf.col('associated_id_owner')!='9335672146') & #Removing link between Encompass Health and Lee Health, who have a joint venture
+                    .filter((sf.col('associate_id_owner')!='9335672146') & #Removing link between Encompass Health and Lee Health, who have a joint venture
                                 (sf.col('enrollment_id')!='O20220415000468'))
-                    .filter((sf.col('associated_id_owner')!='0648624288') | #Removing link between Encompass Health and UMass - they have a joint venture (80% to Encompass)
+                    .filter((sf.col('associate_id_owner')!='0648624288') | #Removing link between Encompass Health and UMass - they have a joint venture (80% to Encompass)
                                 (sf.col('enrollment_id')!='O20030102000006'))
 
                     ## Other Filtering
-                    .filter(sf.col('associated_id') != '2668464538') # Removing link b/w Wyoming County and Niagra Falls Memorial, via Mark Wright
-                    .filter((sf.col('associated_id') != '2668464538') & (sf.col('association_date_owner').try_cast(DateType()) >= datetime(2020, 1, 1)))  # Removing link between LECOM and Penn
-                    .filter((sf.col('associated_id') != '3173761160') & (sf.col('enrollment_id')!= 'O20050614000133'))  # Removing link between AHN and Penn - joint Venture
-                    .filter((sf.col('associated_id') != '9830564046') & (sf.col('association_date_owner').try_cast(DateType()) >= datetime(2024, 1, 1)))  # Removing link between Trinity and Holy Redeemer
-                    # .filter((sf.col('associated_id_owner')!='5698855120')) #Removing link between Encompass Health and UMass - they have a joint venture (80% to Encompass)
-                    .filter((sf.col('associated_id_owner')!='8022399260') & #Removing link between ConeMaugh and Tampa
+                    .filter(sf.col('associate_id_owner') != '2668464538') # Removing link b/w Wyoming County and Niagra Falls Memorial, via Mark Wright
+                    .filter((sf.col('associate_id_owner') != '2668464538') & (sf.col('association_date_owner').try_cast(DateType()) >= datetime(2020, 1, 1)))  # Removing link between LECOM and Penn
+                    .filter((sf.col('associate_id_owner') != '3173761160') & (sf.col('enrollment_id')!= 'O20050614000133'))  # Removing link between AHN and Penn - joint Venture
+                    .filter((sf.col('associate_id_owner') != '9830564046') & (sf.col('association_date_owner').try_cast(DateType()) >= datetime(2024, 1, 1)))  # Removing link between Trinity and Holy Redeemer
+                    # .filter((sf.col('associate_id_owner')!='5698855120')) #Removing link between Encompass Health and UMass - they have a joint venture (80% to Encompass)
+                    .filter((sf.col('associate_id_owner')!='8022399260') & #Removing link between ConeMaugh and Tampa
                             (sf.col('enrollment_id')!='O20150317000385'))
-                    .filter((sf.col('associated_id_owner')!='8022399260') & #Removing link between ConeMaugh and Tampa
+                    .filter((sf.col('associate_id_owner')!='8022399260') & #Removing link between ConeMaugh and Tampa
                             (sf.col('enrollment_id')!='O20150227000818'))
                     )
         return df_filt
@@ -210,7 +210,7 @@ class GoldFormatters(SilverData):
             # Selecting columns
             df_filt = (df_filt
                         .select('enrollment_id', 'associate_id', 'organization_name'
-                               , 'associated_id_owner', 'type_owner', 'role_code_owner'
+                               , 'associate_id_owner', 'type_owner', 'role_code_owner'
                                ,'role_text_owner', 'first_name_owner', 'last_name_owner'
                                ,'organization_name_owner', 'doing_business_as_name_owner', 'percentage_ownership', 'state_owner')
                         .withColumn('owner_name', sf.concat(sf.col('first_name_owner'), sf.lit(' '), sf.col('last_name_owner')))
