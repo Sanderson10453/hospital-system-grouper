@@ -13,8 +13,8 @@ from gold_formatters import GoldFormatters
 ## Main Class
 class GoldNetworks(GoldFormatters):
 
-    NETWORK_KEY_1 = 'ASSOCIATE ID'
-    NETWORK_KEY_1_ID = 'Assoc_Group_Id'
+    NETWORK_KEY_1 = 'associate_id'
+    NETWORK_KEY_1_ID = 'assoc_group_id'
 
     ## Methods
     def associate_id_network(self, he_df : DataFrame, ha_df : DataFrame) -> DataFrame:
@@ -37,10 +37,10 @@ class GoldNetworks(GoldFormatters):
         https://www.feinberg.northwestern.edu/sites/ipham/news/Social-network-influence-in-public-health-and-how-to-map-it.html
         """
         ha_df_ids = (ha_df
-                        .join(he_df.select('ASSOCIATE ID', 'Assoc_Group_Id')
+                        .join(he_df.select('associate_id', 'assoc_group_id')
                             ,how = 'inner'
-                            ,on = 'ASSOCIATE ID')
-                        .withColumn('Owner_Name_Code', sf.concat(sf.col('Owner_Name'), sf.lit(' '), sf.col('ASSOCIATE ID - OWNER')))
+                            ,on = 'associate_id')
+                        .withColumn('owner_name_code', sf.concat(sf.col('owner_name'), sf.lit(' '), sf.col('associate_id_owner')))
                         .distinct()
                     )
         return ha_df_ids

@@ -13,7 +13,7 @@ from silver_data import SilverData
 class GoldFormatters(SilverData):
 
     ## Attributes
-    CMS_TYPE = Literal["OWNERS", "ENROLLMENTS"]
+    CMS_TYPE = Literal["OWNERS", "ENROLLMENTS", "ADDITIONAL_ADDRESS", "ADDITIONAL_NPI"]
 
     def __init__(self):
         super().__init__()
@@ -58,7 +58,7 @@ class GoldFormatters(SilverData):
         w = Window.orderBy(grp_col)
 
         # Create the group id
-        return df.withColumn('Assoc_Group_Id', sf.dense_rank().over(w))
+        return df.withColumn('assoc_group_id', sf.dense_rank().over(w))
 
     def _empty_string_to_null(self, df: DataFrame, fix_col : Column) -> DataFrame:
         """
@@ -94,43 +94,43 @@ class GoldFormatters(SilverData):
         """
         ## Filtering
         df_filt = (df
-                    .filter(~sf.col('TITLE - OWNER').rlike('(?i).*secretary.*')) #New Flag, Trying to get rid of George H Brunner
-                    .filter(sf.col('ASSOCIATE ID - OWNER')!='8426452194') #Temp Fix: Removing person who links Guthrie and Oneida Systems
-                    .filter(sf.col('ASSOCIATE ID - OWNER')!='2264795889') #Temp fix for Lawrence Memorial and UF Shands
-                    .filter(sf.col('ASSOCIATE ID - OWNER')!='1759295363') #Temp fix for SUNY Upstate
-                    .filter(sf.col('ASSOCIATE ID - OWNER')!='7618165382') #Temp fix for Beth Israel Lahey and Lawrence General
+                    .filter(~sf.col('title_owner').rlike('(?i).*secretary.*')) #New Flag, Trying to get rid of George H Brunner
+                    .filter(sf.col('associated_id_owner')!='8426452194') #Temp Fix: Removing person who links Guthrie and Oneida Systems
+                    .filter(sf.col('associated_id_owner')!='2264795889') #Temp fix for Lawrence Memorial and UF Shands
+                    .filter(sf.col('associated_id_owner')!='1759295363') #Temp fix for SUNY Upstate
+                    .filter(sf.col('associated_id_owner')!='7618165382') #Temp fix for Beth Israel Lahey and Lawrence General
 
                     ### Fixing Encompass Health, the bane of my existance
-                    .filter(((sf.col('ASSOCIATE ID - OWNER')!='8325958515')|
-                                (sf.col('ASSOCIATE ID - OWNER')!='8426962465')) &  #Removing UPMC from Encompass
-                                (sf.col('ASSOCIATION DATE - OWNER')!='2009-11-01'))
-                    .filter(sf.col('ASSOCIATE ID - OWNER')!='8628213717') #Removing link between Cleveland Clinic and Encompass Health, who are affiliated
-                    .filter((sf.col('ASSOCIATE ID - OWNER')!='0446597454') & #Removing link between Cleveland Clinic and Encompass Health, who are affiliated
-                                (sf.col('ENROLLMENT ID')!='O20130320000202'))
-                    .filter((sf.col('ASSOCIATE ID - OWNER')!='1850203555') & #Removing link between Cleveland Clinic and Encompass Health, who are affiliated
-                                (sf.col('ENROLLMENT ID')!='O20130320000202'))
-                    .filter(sf.col('ASSOCIATE ID - OWNER')!='8123240827') #Removing link between Cleveland Clinic and Encompass Health, who are affiliated
-                    .filter((sf.col('ASSOCIATE ID - OWNER')!='7012976152') & #Removing link between Encompass Health and Heritage Valley, who have a joint venture
-                                (sf.col('ENROLLMENT ID')!='O20030826000035'))
-                    .filter((sf.col('ASSOCIATE ID - OWNER')!='2860523180') & #Removing link between Encompass Health and Geisinger, who have a joint venture
-                                (sf.col('ENROLLMENT ID')!='O20070928000757'))
-                    .filter((sf.col('ASSOCIATE ID - OWNER')!='8729996608') | #Removing link between Encompass Health and Lee Health, who have a joint venture
-                                (sf.col('ENROLLMENT ID')!='O20220415000468'))
-                    .filter((sf.col('ASSOCIATE ID - OWNER')!='9335672146') & #Removing link between Encompass Health and Lee Health, who have a joint venture
-                                (sf.col('ENROLLMENT ID')!='O20220415000468'))
-                    .filter((sf.col('ASSOCIATE ID - OWNER')!='0648624288') | #Removing link between Encompass Health and UMass - they have a joint venture (80% to Encompass)
-                                (sf.col('ENROLLMENT ID')!='O20030102000006'))
+                    .filter(((sf.col('associated_id_owner')!='8325958515')|
+                                (sf.col('associated_id_owner')!='8426962465')) &  #Removing UPMC from Encompass
+                                (sf.col('association_date_owner')!='2009-11-01'))
+                    .filter(sf.col('associated_id_owner')!='8628213717') #Removing link between Cleveland Clinic and Encompass Health, who are affiliated
+                    .filter((sf.col('associated_id_owner')!='0446597454') & #Removing link between Cleveland Clinic and Encompass Health, who are affiliated
+                                (sf.col('enrollment_id')!='O20130320000202'))
+                    .filter((sf.col('associated_id_owner')!='1850203555') & #Removing link between Cleveland Clinic and Encompass Health, who are affiliated
+                                (sf.col('enrollment_id')!='O20130320000202'))
+                    .filter(sf.col('associated_id_owner')!='8123240827') #Removing link between Cleveland Clinic and Encompass Health, who are affiliated
+                    .filter((sf.col('associated_id_owner')!='7012976152') & #Removing link between Encompass Health and Heritage Valley, who have a joint venture
+                                (sf.col('enrollment_id')!='O20030826000035'))
+                    .filter((sf.col('associated_id_owner')!='2860523180') & #Removing link between Encompass Health and Geisinger, who have a joint venture
+                                (sf.col('enrollment_id')!='O20070928000757'))
+                    .filter((sf.col('associated_id_owner')!='8729996608') | #Removing link between Encompass Health and Lee Health, who have a joint venture
+                                (sf.col('enrollment_id')!='O20220415000468'))
+                    .filter((sf.col('associated_id_owner')!='9335672146') & #Removing link between Encompass Health and Lee Health, who have a joint venture
+                                (sf.col('enrollment_id')!='O20220415000468'))
+                    .filter((sf.col('associated_id_owner')!='0648624288') | #Removing link between Encompass Health and UMass - they have a joint venture (80% to Encompass)
+                                (sf.col('enrollment_id')!='O20030102000006'))
 
                     ## Other Filtering
-                    .filter(sf.col('ASSOCIATE ID') != '2668464538') # Removing link b/w Wyoming County and Niagra Falls Memorial, via Mark Wright
-                    .filter((sf.col('ASSOCIATE ID') != '2668464538') & (sf.col('ASSOCIATION DATE - OWNER').try_cast(DateType()) >= datetime(2020, 1, 1)))  # Removing link between LECOM and Penn
-                    .filter((sf.col('ASSOCIATE ID') != '3173761160') & (sf.col('ENROLLMENT ID')!= 'O20050614000133'))  # Removing link between AHN and Penn - joint Venture
-                    .filter((sf.col('ASSOCIATE ID') != '9830564046') & (sf.col('ASSOCIATION DATE - OWNER').try_cast(DateType()) >= datetime(2024, 1, 1)))  # Removing link between Trinity and Holy Redeemer
-                    # .filter((sf.col('ASSOCIATE ID - OWNER')!='5698855120')) #Removing link between Encompass Health and UMass - they have a joint venture (80% to Encompass)
-                    .filter((sf.col('ASSOCIATE ID - OWNER')!='8022399260') & #Removing link between ConeMaugh and Tampa
-                            (sf.col('ENROLLMENT ID')!='O20150317000385'))
-                    .filter((sf.col('ASSOCIATE ID - OWNER')!='8022399260') & #Removing link between ConeMaugh and Tampa
-                            (sf.col('ENROLLMENT ID')!='O20150227000818'))
+                    .filter(sf.col('associated_id') != '2668464538') # Removing link b/w Wyoming County and Niagra Falls Memorial, via Mark Wright
+                    .filter((sf.col('associated_id') != '2668464538') & (sf.col('association_date_owner').try_cast(DateType()) >= datetime(2020, 1, 1)))  # Removing link between LECOM and Penn
+                    .filter((sf.col('associated_id') != '3173761160') & (sf.col('enrollment_id')!= 'O20050614000133'))  # Removing link between AHN and Penn - joint Venture
+                    .filter((sf.col('associated_id') != '9830564046') & (sf.col('association_date_owner').try_cast(DateType()) >= datetime(2024, 1, 1)))  # Removing link between Trinity and Holy Redeemer
+                    # .filter((sf.col('associated_id_owner')!='5698855120')) #Removing link between Encompass Health and UMass - they have a joint venture (80% to Encompass)
+                    .filter((sf.col('associated_id_owner')!='8022399260') & #Removing link between ConeMaugh and Tampa
+                            (sf.col('enrollment_id')!='O20150317000385'))
+                    .filter((sf.col('associated_id_owner')!='8022399260') & #Removing link between ConeMaugh and Tampa
+                            (sf.col('enrollment_id')!='O20150227000818'))
                     )
         return df_filt
 
@@ -155,20 +155,21 @@ class GoldFormatters(SilverData):
                 The all owners dataframe filtered down
         """
         df_filt = (df
-                    .withColumn('Filt', sf.when(sf.col('ENROLLMENT ID').isin(self.LIST_41), sf.lit(1)).otherwise(sf.lit(0)))
-                    .withColumn('Filt', sf.when(sf.col('ROLE CODE - OWNER').cast(IntegerType()).isin(self.OWNER_CODES)
+                    .withColumn('Filt', sf.when(sf.col('enrollment_id').isin(self.LIST_41), sf.lit(1)).otherwise(sf.lit(0)))
+                    .withColumn('Filt', sf.when(sf.col('role_code_owner').cast(IntegerType()).isin(self.OWNER_CODES)
                                             ,sf.lit(1))
                                             .otherwise(sf.col('Filt')))
-                    .withColumn('Filt', sf.when((sf.col('ROLE CODE - OWNER').cast(IntegerType()).isin(self.ORG_OWNERS)) &
-                                                (sf.col('TYPE - OWNER') == sf.lit('O'))
+                    .withColumn('Filt', sf.when((sf.col('role_code_owner').cast(IntegerType()).isin(self.ORG_OWNERS)) &
+                                                (sf.col('type_owner') == sf.lit('O'))
                                             ,sf.lit(1))
                                             .otherwise(sf.col('Filt')))
                     # Remove Lifepoint Rehab
-                    .withColumn('Filt', sf.when((sf.regexp(sf.col('ORGANIZATION NAME - OWNER'), sf.lit(r'^(?i).*lifepoint rehab.*$'))) |
-                                                (sf.regexp(sf.col('ORGANIZATION NAME - OWNER'), sf.lit(r'^(?i).*lifepoint health.*$')))
+                    .withColumn('Filt', sf.when((sf.regexp(sf.col('organization_name_owner'), sf.lit(r'^(?i).*lifepoint rehab.*$'))) |
+                                                (sf.regexp(sf.col('organization_name_owner'), sf.lit(r'^(?i).*lifepoint health.*$')))
                                                 ,sf.lit(0))
                                                 .otherwise(sf.col('Filt')))
                     .filter(sf.col('Filt') == sf.lit(1))
+                    .drop('Filt')
                     )
 
         # Specific owner filtering
@@ -192,13 +193,13 @@ class GoldFormatters(SilverData):
         # Cleaning up the enrollments data
         if data_source == 'ENROLLMENTS':
             # Selecting the columns of interest
-            df_filt = df.select("*").drop('ZIP CODE', 'PROVIDER TYPE TEXT')
+            df_filt = df.select("*").drop('provider_type_text')
 
             # Cleaning nulls
-            df_filt = self._empty_string_to_null(df = df_filt, fix_col = 'DOING BUSINESS AS NAME')
+            df_filt = self._empty_string_to_null(df = df_filt, fix_col = 'doing_business_as_name')
 
             # Creating a group id for associate id
-            df_filt = self._create_group_id(df = df_filt, grp_col = 'ASSOCIATE ID', output_name = 'Assoc_Group_Id')
+            df_filt = self._create_group_id(df = df_filt, grp_col = 'associate_id', output_name = 'assoc_group_id')
 
             return df_filt
 
@@ -208,13 +209,19 @@ class GoldFormatters(SilverData):
 
             # Selecting columns
             df_filt = (df_filt
-                        .select('ENROLLMENT ID', 'ASSOCIATE ID', 'ORGANIZATION NAME'
-                               , 'ASSOCIATE ID - OWNER', 'TYPE - OWNER', 'ROLE CODE - OWNER'
-                               ,'ROLE TEXT - OWNER', 'FIRST NAME - OWNER', 'LAST NAME - OWNER'
-                               ,'ORGANIZATION NAME - OWNER', 'DOING BUSINESS AS NAME - OWNER', 'PERCENTAGE OWNERSHIP', 'STATE - OWNER')
-                        .withColumn('Owner_Name', sf.concat(sf.col('FIRST NAME - OWNER'), sf.lit(' '), sf.col('LAST NAME - OWNER')))
+                        .select('enrollment_id', 'associate_id', 'organization_name'
+                               , 'associated_id_owner', 'type_owner', 'role_code_owner'
+                               ,'role_text_owner', 'first_name_owner', 'last_name_owner'
+                               ,'organization_name_owner', 'doing_business_as_name_owner', 'percentage_ownership', 'state_owner')
+                        .withColumn('owner_name', sf.concat(sf.col('first_name_owner'), sf.lit(' '), sf.col('last_name_owner')))
                         .distinct())
             return df_filt
+
+        elif data_source == 'ADDITIONAL_ADDRESS':
+            print('We will get to this - worthwhile filtering based on whats in the enrollment data')
+
+        elif data_source == 'ADDITIONAL_NPI':
+            print('We will get to this - worthwhile filtering based on whats in the hiso data')
 
         else:
             raise ValueError("Huh, that's not a proper value")
