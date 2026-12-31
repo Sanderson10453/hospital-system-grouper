@@ -95,7 +95,7 @@ class GoldFormatters(SilverData):
         ## Attributes
         owner_field = sf.col('associate_id_owner')
         enrollment_field = sf.col('enrollment_id')
-        associate_date_field = sf.expr('try_cast(association_date_owner as DATE')
+        associate_date_field = sf.expr('try_cast(association_date_owner as DATE)')
 
         # Just straight up drop these associate ids
         drop_owners = ['8426452194', '2264795889' # Removing person who links Guthrie and Oneida Systems;  Lawrence Memorial and UF Shands;
@@ -109,12 +109,12 @@ class GoldFormatters(SilverData):
                         ,('7012976152', 'O20030826000035'), ('2860523180', 'O20070928000757')  # Encompass Health and Heritage Valley, who have a joint venture; Encompass Health and Geisinger, who have a joint venture
                         ,('8729996608', 'O20220415000468'), ('9335672146', 'O20220415000468')  # Encompass Health and Lee Health, who have a joint venture
                         ,('0648624288', 'O20030102000006'), ('8022399260', 'O20150317000385')  # Encompass Health and UMass - they have a joint venture (80% to Encompass); Removing link between ConeMaugh and Tampa
-                        ,('8022399260', 'O20150227000818'), ('9830564046', 'O20050614000133')   # Removing link between ConeMaugh and Tampa; AHN and Penn - joint Venture
+                        ,('8022399260', 'O20150227000818'), ('3173761160', 'O20050614000133')   # Removing link between ConeMaugh and Tampa; AHN and Penn - joint Venture
                     ]
 
         ## Creating filter criteria
         remove_crit = (
-                        sf.col(sf.col('title_owner').rlike('(?i).*secretary.*')) |  # Trying to get rid of George H Brunner
+                        sf.col('title_owner').rlike('(?i).*secretary.*') |  # Trying to get rid of George H Brunner
                         owner_field.isin(drop_owners) |
                         (owner_field.isin('8325958515', '8426962465') & (associate_date_field == '2009-11-01')) | # Removing UPMC from Encompass
                         ((owner_field == '9830564046') & (associate_date_field < '2024-01-01')) # Removing link between Trinity and Holy Redeemer
@@ -122,7 +122,7 @@ class GoldFormatters(SilverData):
 
         # Adding to criteria
         for oid, eid in drop_pairs:
-            remove_crit = remove_crit | ((enrollment_field == oid) & (owner_field == eid))
+            remove_crit = remove_crit | ((enrollment_field == eid) & (owner_field == oid))
 
         return df.filter(~sf.coalesce(remove_crit, sf.lit(False)))
 
